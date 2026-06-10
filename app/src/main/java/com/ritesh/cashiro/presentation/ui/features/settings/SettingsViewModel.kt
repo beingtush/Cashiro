@@ -241,22 +241,11 @@ class SettingsViewModel @Inject constructor(
 
 
     private fun checkModelFile() {
-        val modelFile = File(
-            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
-            Constants.ModelDownload.MODEL_FILE_NAME
-        )
+        val modelFile = modelRepository.getModelFile()
         Log.d("SettingsViewModel", "Checking model file at: ${modelFile.absolutePath}")
-        Log.d(
-            "SettingsViewModel",
-            "Model file exists: ${modelFile.exists()}, size: ${modelFile.length()}, expected: ${Constants.ModelDownload.MODEL_SIZE_BYTES}"
-        )
+        Log.d("SettingsViewModel", "Model file exists: ${modelFile.exists()}, size: ${modelFile.length()}")
 
-        // Check against expected size to ensure it's complete
-        // Allow 10% variance in file size as download sizes can vary slightly
-        val minSize = (Constants.ModelDownload.MODEL_SIZE_BYTES * 0.90).toLong()
-        val maxSize = (Constants.ModelDownload.MODEL_SIZE_BYTES * 1.20).toLong()
-
-        if (modelFile.exists() && modelFile.length() in minSize..maxSize) {
+        if (modelRepository.isModelDownloaded()) {
             _uiState.update {
                 it.copy(
                     downloadStatus = DownloadState.COMPLETED,
@@ -265,38 +254,16 @@ class SettingsViewModel @Inject constructor(
                     downloadProgress = 100
                 )
             }
-            // Update model repository state
-            Log.d(
-                "SettingsViewModel",
-                "Model complete (${modelFile.length()} bytes), updating repository state to READY"
-            )
+            Log.d("SettingsViewModel", "Model ready at internal storage (${modelFile.length()} bytes)")
             modelRepository.updateModelState(ModelState.READY)
-        } else if (modelFile.exists() && modelFile.length() > maxSize) {
-            // File is too large, but might still be valid - mark as complete
-            _uiState.update {
-                it.copy(
-                    downloadStatus = DownloadState.COMPLETED,
-                    totalMB = modelFile.length() / (1024 * 1024),
-                    downloadedMB = modelFile.length() / (1024 * 1024),
-                    downloadProgress = 100
-                )
-            }
-            Log.d(
-                "SettingsViewModel",
-                "Model file larger than expected (${modelFile.length()} bytes), but marking as complete"
-            )
-            modelRepository.updateModelState(ModelState.READY)
-        } else if (modelFile.exists()) {
-            // Partial file exists, delete it
-            Log.d(
-                "SettingsViewModel",
-                "Partial model file found (${modelFile.length()} bytes), deleting"
-            )
-            modelFile.delete()
-            _uiState.update { it.copy(downloadStatus = DownloadState.NOT_DOWNLOADED) }
         } else {
-            Log.d("SettingsViewModel", "Model not found")
+            if (modelFile.exists()) {
+                // Partial internal file — delete it
+                modelFile.delete()
+            }
+            Log.d("SettingsViewModel", "Model not found or incomplete")
             _uiState.update { it.copy(downloadStatus = DownloadState.NOT_DOWNLOADED) }
+            modelRepository.updateModelState(ModelState.NOT_DOWNLOADED)
         }
     }
 
@@ -396,11 +363,6 @@ class SettingsViewModel @Inject constructor(
                 // Clear saved download ID
                 userPreferencesRepository.clearActiveDownloadId()
 
-                // Delete partial file
-                val modelFile = File(
-                    context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
-                    Constants.ModelDownload.MODEL_FILE_NAME
-                )
                 modelRepository.deleteModel()
                 Log.d("SettingsViewModel", "Download cancelled and cleaned up")
             }

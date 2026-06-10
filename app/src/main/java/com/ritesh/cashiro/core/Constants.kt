@@ -73,8 +73,8 @@ object Constants {
     
         const val MODEL_FILE_NAME = "qwen2.5-1.5b-instruct.task"
         const val MODEL_SIZE_MB = 1638L // ~1.6 GB
-        const val MODEL_SIZE_BYTES = 1_500_000_000L // 1.5 GB minimum (handles decimal/binary variance)
-        const val REQUIRED_SPACE_BYTES = 1_800_000_000L // 1.8 GB (1.1x model size for safety)
+        const val MODEL_SIZE_BYTES = 1_717_986_304L // 1638 MB in binary bytes
+        const val REQUIRED_SPACE_BYTES = 2_000_000_000L // 2 GB headroom (download temp + final)
     }
 
     /**
